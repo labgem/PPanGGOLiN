@@ -136,7 +136,7 @@ def build_nem_index(pangenome: Pangenome) -> NemIndex:
     """
     organisms = ordered_organisms(pangenome.organisms)
     org_index = {org: i for i, org in enumerate(organisms)}
-    families = list(pangenome.gene_families)
+    families = sorted(pangenome.gene_families, key=lambda fam: fam.name)
     fam_index = {fam: i for i, fam in enumerate(families)}
 
     presence = _presence_matrix(families, org_index)
