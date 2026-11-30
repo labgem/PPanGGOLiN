@@ -1314,7 +1314,9 @@ def create_info_dict(info_group: tables.group.Group):
         if info_group._v_attrs["numberOfPartitions"] != 3:
             subpartition_stat = {
                 f"Shell_{key}": int(val)
-                for key, val in info_group._v_attrs["numberOfSubpartitions"].items()
+                for key, val in sorted(
+                    info_group._v_attrs["numberOfSubpartitions"].items()
+                )
             }
             info_dict.update(subpartition_stat)
 
