@@ -285,7 +285,7 @@ def _information_criteria(
     for k_score in k_scores:
         k = k_score.k
         nb_params = k * (nb_genomes + 1 + (nb_genomes if free_dispersion else 1))
-        bics[k] = k_score.log_likelihood - 0.5 * (math.log(nb_params) * nb_families)
+        bics[k] = k_score.log_likelihood - 0.5 * (math.log(nb_families) * nb_params)
         icls[k] = bics[k] - k_score.entropy
         lls[k] = k_score.log_likelihood
     return bics, icls, lls
