@@ -518,7 +518,7 @@ def read_org_gbff(
                 elif "transl_except" in feature_qualifiers and not use_pseudogenes:
                     # that's probably a 'stop' codon into selenocystein.
                     logging.getLogger("PPanGGOLiN").info(
-                        f"CDS '{feature['locus_tag']}' contains a 'transl_except' annotation ({feature['transl_except']}) "
+                        f"CDS '{feature_qualifiers['locus_tag']}' contains a 'transl_except' annotation ({feature_qualifiers['transl_except']}) "
                         f"in contig '{contig}' in file '{gbff_file_path}'. "
                         f"PPanGGOLiN does not handle 'transl_except' annotations. This gene's protein sequence "
                         "will likely contain an internal stop codon when translated with PPanGGOLiN."
