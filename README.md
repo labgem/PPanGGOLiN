@@ -128,15 +128,16 @@ We cannot correct bugs if we do not know about them, and will try to help you th
 # Citation
 If you use this tool for your research, please cite:
 
-> **PPanGGOLiN V2: technical enhancement and extended functionalities for prokaryotic pangenome analysis**
-> Arnoux et al. (2026)
-> *Journal of Open Source Software, 11(127), 11101*
-> doi: [10.21105/joss.11101](https://doi.org/10.21105/joss.11101)
 
 > **PPanGGOLiN: Depicting microbial diversity via a partitioned pangenome graph**
 > Gautreau G et al. (2020)
 > *PLOS Computational Biology 16(3): e1007732.*
 > doi: [10.1371/journal.pcbi.1007732](https://doi.org/10.1371/journal.pcbi.1007732)
+
+> **PPanGGOLiN V2: technical enhancement and extended functionalities for prokaryotic pangenome analysis**
+> Arnoux et al. (2026)
+> *Journal of Open Source Software, 11(127), 11101*
+> doi: [10.21105/joss.11101](https://doi.org/10.21105/joss.11101)
 
 
 If you use this tool to study genomic islands, please cite:
