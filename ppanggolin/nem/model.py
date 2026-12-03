@@ -205,5 +205,5 @@ def score(
     return KScore(
         k=k,
         log_likelihood=float(model.criteria_["M"]),
-        entropy=float(np.sum(positive * np.log(positive))),
+        entropy=float(np.sum(-positive * np.log(positive))),
     )
