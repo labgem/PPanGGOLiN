@@ -1,5 +1,7 @@
+import logging
 import pytest
 from pathlib import Path
+from typing import List
 import gb_io
 
 from ppanggolin.genome import Contig
@@ -248,6 +250,403 @@ def test_read_org_gbff(genome_data_with_joined_genes):
 
     # this genome has 2 genes that are joined.
     assert genome.number_of_genes() == 917
+
+
+# ---------------------------------------------------------------------------
+# read_org_gbff on small synthetic GenBank files
+#
+# Each test writes a minimal GBFF record to a temporary file so that a single
+# parsing behaviour (transl_except, pseudogenes, partial genes, metadata...)
+# can be checked in isolation.
+# ---------------------------------------------------------------------------
+
+# 120 bp sequence. CDS used in tests are made of full codons starting with ATG.
+SEQUENCE = (
+    "ATGAAACCCGGGTTTTAA"  # 1-18   : CDS ATG AAA CCC GGG TTT TAA
+    "CCCCCCCCCCCC"  # 19-30
+    "ATGTGAAAATAA"  # 31-42  : CDS with an internal TGA (selenocysteine)
+    "GGGGGGGGGGGGGGGGGG"  # 43-60
+    "TTATTTCCCGGGAAACAT"  # 61-78  : reverse complement of the first CDS
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"  # 79-120
+)
+assert len(SEQUENCE) == 120
+
+
+def format_feature(kind: str, location: str, qualifiers: List[str]) -> str:
+    lines = [f"     {kind:<16}{location}"]
+    lines += [f"{'':21}/{qualifier}" for qualifier in qualifiers]
+    return "\n".join(lines)
+
+
+def format_origin(sequence: str) -> str:
+    lines = ["ORIGIN"]
+    for i in range(0, len(sequence), 60):
+        chunk = sequence[i : i + 60].lower()
+        blocks = " ".join(chunk[j : j + 10] for j in range(0, len(chunk), 10))
+        lines.append(f"{i + 1:>9} {blocks}")
+    lines.append("//")
+    return "\n".join(lines)
+
+
+def make_gbff(
+    features: List[str],
+    name: str = "CONTIG1",
+    version: str = "CONTIG1.1",
+    topology: str = "linear",
+    source_qualifiers: List[str] = None,
+    sequence: str = SEQUENCE,
+) -> str:
+    source_qualifiers = (
+        source_qualifiers
+        if source_qualifiers is not None
+        else ['organism="Test organism"', 'strain="T1"']
+    )
+    header = "\n".join(
+        [
+            f"LOCUS       {name:<16}{len(sequence):>12} bp    DNA     {topology:<8} BCT 01-JAN-2024",
+            "DEFINITION  Synthetic test record.",
+            f"ACCESSION   {name}",
+            f"VERSION     {version}" if version else f"VERSION     {name}",
+            "FEATURES             Location/Qualifiers",
+        ]
+    )
+    if not version:
+        header = header.replace(f"VERSION     {name}\n", "")
+    body = [format_feature("source", f"1..{len(sequence)}", source_qualifiers)]
+    body += features
+    return "\n".join([header, *body, format_origin(sequence)]) + "\n"
+
+
+@pytest.fixture
+def write_gbff(tmp_path: Path):
+    def _write(content: str, file_name: str = "genome.gbff") -> Path:
+        path = tmp_path / file_name
+        path.write_text(content)
+        return path
+
+    return _write
+
+
+CDS_PLAIN = format_feature(
+    "CDS",
+    "1..18",
+    ['locus_tag="GENE_0001"', 'product="plain protein"', 'protein_id="PROT_1.1"'],
+)
+
+CDS_TRANSL_EXCEPT = format_feature(
+    "CDS",
+    "31..42",
+    [
+        'locus_tag="GENE_SEC"',
+        "transl_except=(pos:34..36,aa:Sec)",
+        'product="selenoprotein"',
+    ],
+)
+
+CDS_PSEUDO = format_feature(
+    "CDS",
+    "43..60",
+    ['locus_tag="GENE_PSEUDO"', "pseudo", 'product="pseudo protein"'],
+)
+
+
+def genes_by_locus_tag(genome):
+    return {gene.local_identifier: gene for gene in genome.genes}
+
+
+# ---------------------------------------------------------------------------
+# transl_except
+# ---------------------------------------------------------------------------
+
+
+def test_transl_except_is_logged_and_gene_kept(write_gbff, caplog):
+    """
+    A CDS with a transl_except qualifier must not crash the parsing, must be
+    reported in the log with its locus_tag and transl_except value, and must
+    still be added to the genome.
+    """
+    gbff = write_gbff(make_gbff([CDS_PLAIN, CDS_TRANSL_EXCEPT]))
+
+    with caplog.at_level(logging.INFO, logger="PPanGGOLiN"):
+        genome, has_sequence = read_org_gbff("genome", gbff, [])
+
+    assert has_sequence is True
+    genes = genes_by_locus_tag(genome)
+    assert set(genes) == {"GENE_0001", "GENE_SEC"}
+
+    sec_gene = genes["GENE_SEC"]
+    assert (sec_gene.start, sec_gene.stop) == (31, 42)
+    assert sec_gene.dna == "ATGTGAAAATAA"
+
+    transl_except_logs = [
+        record.getMessage()
+        for record in caplog.records
+        if "transl_except" in record.getMessage()
+    ]
+    assert len(transl_except_logs) == 1
+    assert "GENE_SEC" in transl_except_logs[0]
+    assert "(pos:34..36,aa:Sec)" in transl_except_logs[0]
+    assert str(gbff) in transl_except_logs[0]
+
+
+def test_transl_except_not_logged_when_using_pseudogenes(write_gbff, caplog):
+    """
+    With use_pseudogenes=True the transl_except branch is skipped: no log, and
+    the gene is still kept.
+    """
+    gbff = write_gbff(make_gbff([CDS_TRANSL_EXCEPT]))
+
+    with caplog.at_level(logging.INFO, logger="PPanGGOLiN"):
+        genome, _ = read_org_gbff("genome", gbff, [], use_pseudogenes=True)
+
+    assert set(genes_by_locus_tag(genome)) == {"GENE_SEC"}
+    assert not any("transl_except" in record.getMessage() for record in caplog.records)
+
+
+def test_transl_except_without_locus_tag(write_gbff, caplog):
+    """
+    A transl_except CDS without locus_tag must not crash the logging
+    (missing qualifiers default to an empty string).
+    """
+    cds = format_feature(
+        "CDS",
+        "31..42",
+        ["transl_except=(pos:34..36,aa:Sec)", 'protein_id="PROT_SEC.1"'],
+    )
+    gbff = write_gbff(make_gbff([cds]))
+
+    with caplog.at_level(logging.INFO, logger="PPanGGOLiN"):
+        genome, _ = read_org_gbff("genome", gbff, [])
+
+    # create_gene falls back on protein_id when locus_tag is missing.
+    assert set(genes_by_locus_tag(genome)) == {"PROT_SEC.1"}
+    assert any("transl_except" in record.getMessage() for record in caplog.records)
+
+
+# ---------------------------------------------------------------------------
+# pseudogenes
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "use_pseudogenes, expected_genes",
+    [
+        (False, {"GENE_0001"}),
+        (True, {"GENE_0001", "GENE_PSEUDO"}),
+    ],
+)
+def test_pseudogenes(write_gbff, use_pseudogenes, expected_genes):
+    gbff = write_gbff(make_gbff([CDS_PLAIN, CDS_PSEUDO]))
+
+    genome, _ = read_org_gbff("genome", gbff, [], use_pseudogenes=use_pseudogenes)
+
+    assert set(genes_by_locus_tag(genome)) == expected_genes
+
+
+# ---------------------------------------------------------------------------
+# gene annotations
+# ---------------------------------------------------------------------------
+
+
+def test_cds_annotations(write_gbff):
+    cds = format_feature(
+        "CDS",
+        "1..18",
+        [
+            'locus_tag="GENE_0001"',
+            'gene="abcD"',
+            'product="a protein with a long\n' + " " * 21 + 'product name"',
+            'protein_id="PROT_1.1"',
+            "transl_table=4",
+        ],
+    )
+    gbff = write_gbff(make_gbff([cds]))
+
+    genome, _ = read_org_gbff("genome", gbff, [])
+
+    gene = genes_by_locus_tag(genome)["GENE_0001"]
+    assert gene.name == "abcD"
+    assert "\n" not in gene.product
+    assert gene.genetic_code == 4
+    assert gene.strand == "+"
+    assert gene.coordinates == [(1, 18)]
+    assert gene.dna == "ATGAAACCCGGGTTTTAA"
+    assert gene.position == 0
+
+
+def test_cds_without_transl_table_has_unspecified_genetic_code(write_gbff):
+    gbff = write_gbff(make_gbff([CDS_PLAIN]))
+
+    genome, _ = read_org_gbff("genome", gbff, [])
+
+    assert genes_by_locus_tag(genome)["GENE_0001"].genetic_code == 0
+
+
+def test_complement_cds(write_gbff):
+    cds = format_feature("CDS", "complement(61..78)", ['locus_tag="GENE_REV"'])
+    gbff = write_gbff(make_gbff([cds]))
+
+    genome, _ = read_org_gbff("genome", gbff, [])
+
+    gene = genes_by_locus_tag(genome)["GENE_REV"]
+    assert gene.strand == "-"
+    assert (gene.start, gene.stop) == (61, 78)
+    assert gene.dna == "ATGTTTCCCGGGAAATAA"
+
+
+def test_non_ascii_product_and_gene_name_are_replaced(write_gbff, caplog):
+    cds = format_feature(
+        "CDS",
+        "1..18",
+        ['locus_tag="GENE_0001"', 'gene="abcΔ"', 'product="protéine"'],
+    )
+    gbff = write_gbff(make_gbff([cds]))
+
+    with caplog.at_level(logging.WARNING, logger="PPanGGOLiN"):
+        genome, _ = read_org_gbff("genome", gbff, [])
+
+    gene = genes_by_locus_tag(genome)["GENE_0001"]
+    assert gene.product == "prot_ine"
+    assert gene.name == "abc_"
+    assert sum("non-ASCII" in record.getMessage() for record in caplog.records) == 2
+
+
+# ---------------------------------------------------------------------------
+# partial genes
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "location, codon_start, expected_coordinates",
+    [
+        # partial start, frame 2: first base is dropped, then end trimmed to a multiple of 3
+        ("<1..18", "codon_start=2", [(2, 16)]),
+        # partial end without codon_start: end trimmed to a multiple of 3
+        ("1..>17", None, [(1, 15)]),
+        # complement partial start (at the right end) with codon_start=3:
+        # 2 bases dropped at the right end, then left start trimmed to a multiple of 3
+        ("complement(61..>78)", "codon_start=3", [(62, 76)]),
+    ],
+)
+def test_partial_cds_coordinates_are_fixed(
+    write_gbff, location, codon_start, expected_coordinates
+):
+    qualifiers = ['locus_tag="GENE_PARTIAL"']
+    if codon_start:
+        qualifiers.append(codon_start)
+    gbff = write_gbff(make_gbff([format_feature("CDS", location, qualifiers)]))
+
+    genome, _ = read_org_gbff("genome", gbff, [])
+
+    gene = genes_by_locus_tag(genome)["GENE_PARTIAL"]
+    assert gene.coordinates == expected_coordinates
+    assert len(gene.dna) % 3 == 0
+
+
+# ---------------------------------------------------------------------------
+# feature kinds
+# ---------------------------------------------------------------------------
+
+
+def test_rna_genes_and_ignored_features(write_gbff):
+    features = [
+        format_feature("gene", "1..18", ['locus_tag="GENE_0001"']),
+        CDS_PLAIN,
+        format_feature("tRNA", "43..60", ['locus_tag="TRNA_1"', 'product="tRNA-Gly"']),
+        format_feature("rRNA", "79..120", ['locus_tag="RRNA_1"', 'product="16S"']),
+        format_feature("misc_feature", "19..30", ['note="something"']),
+    ]
+    gbff = write_gbff(make_gbff(features))
+
+    genome, _ = read_org_gbff("genome", gbff, [])
+
+    assert genome.number_of_genes() == 1
+    assert genome.number_of_rnas() == 2
+    # RNA objects do not store the locus_tag, so they are identified by product.
+    rna_types = {rna.product: rna.type for rna in genome.rna_genes}
+    assert rna_types == {"tRNA-Gly": "tRNA", "16S": "rRNA"}
+
+
+# ---------------------------------------------------------------------------
+# contigs
+# ---------------------------------------------------------------------------
+
+
+def test_contig_name_length_and_topology(write_gbff):
+    gbff = write_gbff(make_gbff([CDS_PLAIN], topology="circular"))
+
+    genome, _ = read_org_gbff("genome", gbff, [])
+
+    (contig,) = genome.contigs
+    assert contig.name == "CONTIG1.1"
+    assert contig.length == 120
+    assert contig.is_circular is True
+
+
+@pytest.mark.parametrize(
+    "circular_contigs, expected", [([], False), (["CONTIG1.1"], True)]
+)
+def test_circular_contigs_from_argument(write_gbff, circular_contigs, expected):
+    gbff = write_gbff(make_gbff([CDS_PLAIN], topology="linear"))
+
+    genome, _ = read_org_gbff("genome", gbff, circular_contigs)
+
+    (contig,) = genome.contigs
+    assert contig.is_circular is expected
+
+
+def test_multiple_records(write_gbff):
+    content = make_gbff([CDS_PLAIN]) + make_gbff(
+        [CDS_TRANSL_EXCEPT], name="CONTIG2", version="CONTIG2.1"
+    )
+    gbff = write_gbff(content)
+
+    genome, _ = read_org_gbff("genome", gbff, [])
+
+    assert {contig.name for contig in genome.contigs} == {"CONTIG1.1", "CONTIG2.1"}
+    assert genome.number_of_genes() == 2
+
+
+# ---------------------------------------------------------------------------
+# metadata
+# ---------------------------------------------------------------------------
+
+
+def test_source_metadata_and_db_xref(write_gbff):
+    gbff = write_gbff(
+        make_gbff(
+            [CDS_PLAIN],
+            source_qualifiers=[
+                'organism="Test organism"',
+                'strain="T1"',
+                'db_xref="taxon:1234"',
+            ],
+        )
+    )
+
+    genome, _ = read_org_gbff("genome", gbff, [])
+
+    (metadata,) = genome.get_metadata_by_source("annotation_file").values()
+    assert metadata.organism == "Test organism"
+    assert metadata.strain == "T1"
+    assert metadata.db_xref_taxon == "1234"
+
+
+def test_malformed_source_db_xref_is_warned_and_ignored(write_gbff, caplog):
+    gbff = write_gbff(
+        make_gbff(
+            [CDS_PLAIN],
+            source_qualifiers=['organism="Test organism"', 'db_xref="no_colon"'],
+        )
+    )
+
+    with caplog.at_level(logging.WARNING, logger="PPanGGOLiN"):
+        genome, _ = read_org_gbff("genome", gbff, [])
+
+    (metadata,) = genome.get_metadata_by_source("annotation_file").values()
+    assert metadata.organism == "Test organism"
+    assert not any(field.startswith("db_xref") for field in metadata.fields)
+    assert any("db_xref" in record.getMessage() for record in caplog.records)
 
 
 def test_combine_contigs_metadata():
