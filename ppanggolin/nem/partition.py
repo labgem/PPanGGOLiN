@@ -60,7 +60,9 @@ def inherited_index() -> NemIndex:
     return _worker_index
 
 
-def worker_pool(cpu: int, initializer, initargs: tuple) -> ProcessPoolExecutor:
+def worker_pool(
+    cpu: int, initializer: Callable[..., None], initargs: tuple[Any, ...]
+) -> ProcessPoolExecutor:
     """Start a pool of forked workers.
 
     :param cpu: Number of workers.
