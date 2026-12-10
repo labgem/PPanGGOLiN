@@ -60,12 +60,16 @@ class NemInput:
         return self.presence.shape[1]
 
     def scaled_beta(self, beta: float) -> float:
-        """Scale the smoothing strength to the size of the graph.
+        """Scale the smoothing strength to the number of genomes and to the size of the graph.
 
         :param beta: Smoothing strength given by the user.
         :return: The strength NEM is run with.
         """
-        return beta * (self.nb_families / self.edges_weight)
+        return (
+            beta
+            * (self.nb_genomes / 100)
+            * (self.nb_families / self.edges_weight)
+        )
 
 
 def ordered_organisms(organisms: Iterable[Organism]) -> list[Organism]:
