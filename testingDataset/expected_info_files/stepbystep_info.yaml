@@ -17,17 +17,17 @@ Content:
     Families: 1004
     Edges: 1070
     Persistent:
-        Family_count: 873
-        min_genomes_frequency: 0.84
+        Family_count: 872
+        min_genomes_frequency: 0.9
         max_genomes_frequency: 1.0
         sd_genomes_frequency: 0.01
         mean_genomes_frequency: 0.99
     Shell:
-        Family_count: 38
+        Family_count: 39
         min_genomes_frequency: 0.18
         max_genomes_frequency: 0.86
-        sd_genomes_frequency: 0.18
-        mean_genomes_frequency: 0.45
+        sd_genomes_frequency: 0.19
+        mean_genomes_frequency: 0.46
     Cloud:
         Family_count: 93
         min_genomes_frequency: 0.02
@@ -37,9 +37,9 @@ Content:
     Number_of_partitions: 3
     Genomes_fluidity:
         all: 0.025
-        shell: 0.554
+        shell: 0.544
         cloud: 0.041
-        accessory: 0.623
+        accessory: 0.615
     RGP: 66
     Spots: 2
     Modules:

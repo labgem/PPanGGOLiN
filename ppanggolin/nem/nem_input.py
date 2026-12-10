@@ -65,11 +65,7 @@ class NemInput:
         :param beta: Smoothing strength given by the user, the one used at 100 genomes.
         :return: The strength NEM is run with.
         """
-        return (
-            beta
-            * (self.nb_genomes / 100)
-            * (self.nb_families / self.edges_weight)
-        )
+        return beta * (self.nb_genomes / 100) * (self.nb_families / self.edges_weight)
 
 
 def ordered_organisms(organisms: Iterable[Organism]) -> list[Organism]:
