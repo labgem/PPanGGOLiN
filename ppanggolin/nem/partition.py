@@ -75,7 +75,9 @@ def worker_pool(
     )
 
 
-def unordered(pool: ProcessPoolExecutor, func, args) -> Iterator:
+def unordered(
+    pool: ProcessPoolExecutor, func: Callable[[Any], Any], args: Iterable[Any]
+) -> Iterator[Any]:
     """Run func on each argument in the pool.
 
     :param pool: Pool from worker_pool.
