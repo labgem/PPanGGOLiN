@@ -762,9 +762,10 @@ def parser_rarefaction(parser: argparse.ArgumentParser):
         "-b",
         "--beta",
         required=False,
-        default=2.5,
+        default=2.0,
         type=float,
-        help="beta is the strength of the smoothing using the graph topology during  partitioning. "
+        help="beta is the strength of the smoothing using the graph topology during partitioning "
+        "at 100 genomes. It grows in proportion to the number of genomes partitioned together. "
         "0 will deactivate spatial smoothing.",
     )
     optional.add_argument(

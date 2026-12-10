@@ -63,7 +63,7 @@ Parameters:
         # read_clustering_from_file: False
     graph:
     partition:
-        beta: 2.5
+        beta: 2.0
         max_degree_smoothing: 10
         free_dispersion: False
         ICL_margin: 0.05
