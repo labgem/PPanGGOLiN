@@ -75,7 +75,7 @@ def _keep_input(nem_input: NemInput):
 class NemSettings:
     """Settings of every NEM run.
 
-    :param beta: Strength of the smoothing using the graph topology. 0 deactivates it.
+    :param beta: Strength of the smoothing using the graph topology at 100 genomes, scaled to the genomes of each fit. 0 deactivates it.
     :param max_degree_smoothing: Maximum degree of a family included in the smoothing.
     :param free_dispersion: Free dispersion around each partition's centroid per genome.
     """
@@ -683,7 +683,8 @@ def parser_partition(parser: argparse.ArgumentParser):
         required=False,
         default=2.5,
         type=float,
-        help="beta is the strength of the smoothing using the graph topology during partitioning. "
+        help="beta is the strength of the smoothing using the graph topology during partitioning "
+        "at 100 genomes. It grows in proportion to the number of genomes partitioned together. "
         "0 will deactivate spatial smoothing.",
     )
     optional.add_argument(

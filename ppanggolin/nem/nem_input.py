@@ -62,7 +62,7 @@ class NemInput:
     def scaled_beta(self, beta: float) -> float:
         """Scale the smoothing strength to the number of genomes and to the size of the graph.
 
-        :param beta: Smoothing strength given by the user.
+        :param beta: Smoothing strength given by the user, the one used at 100 genomes.
         :return: The strength NEM is run with.
         """
         return (
