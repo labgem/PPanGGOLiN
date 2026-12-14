@@ -141,6 +141,9 @@ If you use this tool for your research, please cite:
 Gautreau G et al. (2020) **PPanGGOLiN**: Depicting microbial diversity via a partitioned pangenome graph.
 PLOS Computational Biology 16(3): e1007732. <https://doi.org/10.1371/journal.pcbi.1007732>
 
+Arnoux et al. (2026) **PPanGGOLiN V2**: technical enhancement and extended functionalities for prokaryotic pangenome analysis.
+Journal of Open Source Software, 11(127), 11101. <https://doi.org/10.21105/joss.11101>
+
 If you use this tool to study genomic islands, please cite:
 
 Bazin et al., panRGP: a pangenome-based method to predict genomic islands and explore their diversity, Bioinformatics, Volume 36, Issue Supplement_2, December 2020, Pages i651–i658, <https://doi.org/10.1093/bioinformatics/btaa792>
