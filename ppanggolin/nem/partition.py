@@ -20,7 +20,7 @@ from tqdm import tqdm
 
 # local libraries
 from ppanggolin.formats import check_pangenome_info, erase_pangenome, write_pangenome
-from ppanggolin.nem.model import KScore, NemResult, score, solve
+from ppanggolin.nem.model import KScore, score, solve
 from ppanggolin.nem.nem_input import (
     NemIndex,
     NemInput,
@@ -199,7 +199,7 @@ def draw_chunks(
     return chunks
 
 
-def partition_chunk(chunk: NemIndex, k: int, nem: NemSettings) -> NemResult:
+def partition_chunk(chunk: NemIndex, k: int, nem: NemSettings) -> dict[str, str]:
     """Partition the gene families of one chunk of genomes.
 
     :param chunk: NEM index of the chunk.
@@ -211,7 +211,9 @@ def partition_chunk(chunk: NemIndex, k: int, nem: NemSettings) -> NemResult:
     return solve(nem_input, nem_input.scaled_beta(nem.beta), nem.free_dispersion, k)
 
 
-def _partition_chunk_worker(args: tuple[list[str], int, NemSettings]) -> NemResult:
+def _partition_chunk_worker(
+    args: tuple[list[str], int, NemSettings],
+) -> dict[str, str]:
     """Partition one chunk of the index the pool inherited.
 
     :param args: (genomes of the chunk, k, NEM settings).
@@ -505,8 +507,8 @@ def _partition_in_chunks(
                 total=len(chunks), unit=" samples partitioned", disable=disable_bar
             ) as bar,
         ):
-            for result in pool.imap_unordered(_partition_chunk_worker, args):
-                votes.add(result.partitions)
+            for partitions in pool.imap_unordered(_partition_chunk_worker, args):
+                votes.add(partitions)
                 bar.update()
         min_draws += 1  # if families are left to validate, draw more chunks
         logger.debug(
@@ -524,13 +526,13 @@ def _partition_whole(index: NemIndex, k: int, nem: NemSettings) -> dict[str, str
     :raises Exception: If NEM labels no family.
     :return: Label of each family.
     """
-    result = partition_chunk(index, k, nem)
-    if not result.partitions:
+    partitions = partition_chunk(index, k, nem)
+    if not partitions:
         raise Exception(
             "Statistical partitioning does not work on your data. "
             "This usually happens because you used very few (<15) genomes."
         )
-    return result.partitions
+    return partitions
 
 
 def partition(

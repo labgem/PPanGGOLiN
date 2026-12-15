@@ -12,20 +12,6 @@ from ppanggolin.nem.nem_input import NemInput
 
 
 @dataclass
-class NemResult:
-    """Outcome of one NEM partitioning.
-
-    :param partitions: Label of each gene family: P, S<k>, S_ or C.
-    :param parameters: Centers, dispersions and proportion of each class.
-    :param log_likelihood: Log-likelihood of the fit.
-    """
-
-    partitions: dict[str, str]
-    parameters: dict[str, tuple[list[bool], list[float], float]]
-    log_likelihood: float
-
-
-@dataclass
 class KScore:
     """Fit of NEM with k partitions, used to choose k.
 
@@ -97,27 +83,6 @@ def _fit(
     return model
 
 
-def _class_parameters(model: NEM, k: int) -> dict:
-    """Name the parameters of each class after its partition.
-
-    :param model: Fitted model.
-    :param k: Number of partitions.
-    :return: Centers, dispersions and proportion of persistent, shell_<c> and cloud.
-    """
-    parameters = {}
-    for c in range(k):
-        mu = [bool(round(float(mu_j))) for mu_j in model.centers_[c]]
-        epsilon = [float(epsilon_j) for epsilon_j in model.dispersions_[c]]
-        proportion = float(model.proportions_[c])
-        if c == 0:
-            parameters["persistent"] = (mu, epsilon, proportion)
-        elif c == k - 1:
-            parameters["cloud"] = (mu, epsilon, proportion)
-        else:
-            parameters["shell_" + str(c)] = (mu, epsilon, proportion)
-    return parameters
-
-
 def _label_families(membership: np.ndarray, k: int) -> list[str]:
     """Label each family with its most probable class, or S_ when in doubt.
 
@@ -145,7 +110,7 @@ def solve(
     free_dispersion: bool,
     k: int,
     max_iter: int = 100,
-) -> NemResult:
+) -> dict[str, str]:
     """Partition the gene families of an input.
 
     :param nem_input: Input to partition.
@@ -153,16 +118,10 @@ def solve(
     :param free_dispersion: Free dispersion per genome instead of shared.
     :param k: Number of partitions.
     :param max_iter: Maximum number of iterations.
-    :return: The partitions and the fitted parameters.
+    :return: Label of each gene family: P, S<k>, S_ or C.
     """
     model = _fit(nem_input, beta, free_dispersion, k, max_iter)
-    return NemResult(
-        partitions=dict(
-            zip(nem_input.fam_names, _label_families(model.membership_, k))
-        ),
-        parameters=_class_parameters(model, k),
-        log_likelihood=float(model.criteria_["MFL"]),
-    )
+    return dict(zip(nem_input.fam_names, _label_families(model.membership_, k)))
 
 
 def score(

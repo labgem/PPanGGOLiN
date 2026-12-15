@@ -171,7 +171,7 @@ def partition_sample(
         )
 
     if len(genomes) <= options.chunk_size:
-        labels = partition_chunk(sample, k, options).partitions
+        labels = partition_chunk(sample, k, options)
     else:
         votes = ChunkVotes(sample.fam_names, len(genomes), options.chunk_size)
         # forked workers are reseeded, so each sample has its own generator
@@ -182,8 +182,7 @@ def partition_sample(
             for chunk in draw_chunks(
                 genomes, options.chunk_size, times_drawn, min_draws, rng
             ):
-                result = partition_chunk(subset_nem_index(sample, chunk), k, options)
-                votes.add(result.partitions)
+                votes.add(partition_chunk(subset_nem_index(sample, chunk), k, options))
             min_draws += 1  # if families are left to validate, draw more chunks
         labels = votes.labels()
     return _count_partitions(labels, k), sample_id
