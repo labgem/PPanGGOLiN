@@ -14,6 +14,8 @@ from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from multiprocessing import get_context
 from pathlib import Path
+from collections.abc import Callable, Iterable
+from typing import Any
 
 # installed libraries
 import plotly.graph_objs as go
