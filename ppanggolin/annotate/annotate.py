@@ -10,7 +10,7 @@ import os
 from pathlib import Path
 import tempfile
 import time
-from typing import List, Set, Tuple, Iterable, Dict, Generator, Union
+from typing import List, Tuple, Iterable, Dict, Generator, Union
 from collections import defaultdict, Counter
 import warnings
 
@@ -74,7 +74,7 @@ def create_gene(
     gene_counter: int,
     rna_counter: int,
     gene_id: str,
-    dbxrefs: Set[str],
+    dbxrefs: List[str],
     coordinates: List[Tuple[int, int]],
     strand: str,
     gene_type: str,
@@ -150,6 +150,7 @@ def create_gene(
             gene_type=gene_type,
             name=gene_name,
             product=product,
+            local_identifier=gene_id,
         )
         contig.add_rna(new_gene)
     new_gene.fill_parents(org, contig)
@@ -512,6 +513,14 @@ def read_org_gbff(
                     },
                 )
 
+                # A feature can have several db_xref qualifiers: keep all of them
+                # instead of only the last one kept by the dict above.
+                feature_qualifiers["db_xref"] = [
+                    qualifier.value
+                    for qualifier in feature.qualifiers
+                    if qualifier.key == "db_xref" and qualifier.value
+                ]
+
                 if "pseudo" in feature_qualifiers and not use_pseudogenes:
                     continue
 
@@ -562,7 +571,7 @@ def read_org_gbff(
                     gene_counter=gene_counter,
                     rna_counter=rna_counter,
                     gene_id=feature_qualifiers["locus_tag"],
-                    dbxrefs=[feature_qualifiers["db_xref"]],
+                    dbxrefs=feature_qualifiers["db_xref"],
                     coordinates=coordinates,
                     strand=strand,
                     gene_type=feature.kind,

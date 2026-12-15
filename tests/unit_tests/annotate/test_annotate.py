@@ -845,3 +845,73 @@ def test_parse_fasta_includes_source_path_in_error(tmp_path: Path):
     with open(fasta_path, "r", encoding="utf-8") as handle:
         with pytest.raises(ValueError, match=str(fasta_path)):
             list(parse_fasta(handle))
+
+
+GBFF_WITH_DBXREFS_AND_RNA = """\
+LOCUS       CONTIG1                   60 bp    DNA     linear   BCT 01-JAN-2024
+DEFINITION  Synthetic test record.
+ACCESSION   CONTIG1
+VERSION     CONTIG1.1
+FEATURES             Location/Qualifiers
+     source          1..60
+                     /organism="Test organism"
+     CDS             1..9
+                     /locus_tag="LT_MAGE_FIRST"
+                     /db_xref="MaGe:111"
+                     /db_xref="UniProtKB/TrEMBL:P11111"
+     CDS             10..18
+                     /locus_tag="LT_MAGE_LAST"
+                     /db_xref="UniProtKB/TrEMBL:P22222"
+                     /db_xref="MaGe:222"
+     CDS             19..27
+                     /locus_tag="LT_SEED_FIRST"
+                     /db_xref="SEED:fig|333.peg.1"
+                     /db_xref="InterPro:IPR000001"
+     CDS             28..36
+                     /locus_tag="LT_OTHER_XREFS"
+                     /db_xref="UniProtKB/TrEMBL:P44444"
+                     /db_xref="InterPro:IPR000002"
+     tRNA            37..48
+                     /locus_tag="LT_TRNA"
+                     /product="tRNA-Gly"
+     rRNA            49..60
+                     /locus_tag="LT_RRNA"
+                     /product="16S ribosomal RNA"
+ORIGIN
+        1 atgaaataaa tgaaataaat gaaataaatg aaataaaaaa aaaaaaaaaa aaaaaaaaaa
+//
+"""
+
+
+@pytest.fixture
+def gbff_with_dbxrefs_and_rna(tmp_path: Path) -> Path:
+    gbff_path = tmp_path / "genome.gbff"
+    gbff_path.write_text(GBFF_WITH_DBXREFS_AND_RNA)
+    return gbff_path
+
+
+def test_read_org_gbff_uses_mage_and_seed_ids_whatever_the_db_xref_order(
+    gbff_with_dbxrefs_and_rna,
+):
+    """
+    MaGe and SEED db_xref replace the locus_tag as gene identifier (the locus_tag
+    becomes the gene name), even when they are not the last db_xref of the feature.
+    """
+    genome, _ = read_org_gbff("genome", gbff_with_dbxrefs_and_rna, [])
+
+    id_to_name = {gene.local_identifier: gene.name for gene in genome.genes}
+
+    assert id_to_name == {
+        "111": "LT_MAGE_FIRST",
+        "222": "LT_MAGE_LAST",
+        "fig|333.peg.1": "LT_SEED_FIRST",
+        "LT_OTHER_XREFS": "",
+    }
+
+
+def test_read_org_gbff_rna_keep_locus_tag(gbff_with_dbxrefs_and_rna):
+    genome, _ = read_org_gbff("genome", gbff_with_dbxrefs_and_rna, [])
+
+    rna_ids = {rna.local_identifier: rna.type for rna in genome.rna_genes}
+
+    assert rna_ids == {"LT_TRNA": "tRNA", "LT_RRNA": "rRNA"}
