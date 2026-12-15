@@ -161,7 +161,7 @@ def solve(
             zip(nem_input.fam_names, _label_families(model.membership_, k))
         ),
         parameters=_class_parameters(model, k),
-        log_likelihood=float(model.criteria_["M"]),
+        log_likelihood=float(model.criteria_["MFL"]),
     )
 
 
@@ -186,6 +186,6 @@ def score(
     positive = membership[membership > 0]
     return KScore(
         k=k,
-        log_likelihood=float(model.criteria_["M"]),
+        log_likelihood=float(model.criteria_["MFL"]),
         entropy=float(np.sum(-positive * np.log(positive))),
     )
