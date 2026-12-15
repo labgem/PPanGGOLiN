@@ -17,10 +17,21 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout dev
+      - name: Validate source branch
+        env:
+          SOURCE_REF: ${{ github.ref_name }}
+        run: |
+          if [[ "$SOURCE_REF" != "dev" && ! "$SOURCE_REF" =~ ^hotfix/ ]]; then
+            echo "::error::Releases must be prepared from 'dev' or a 'hotfix/*' branch (got '$SOURCE_REF')."
+            exit 1
+          fi
+
+      # Release from the branch selected in "Use workflow from":
+      # dev for regular releases, a hotfix/X.Y.Z branch (cut from master) for bug-fix releases.
+      - name: Checkout source branch
         uses: actions/checkout@v4
         with:
-          ref: dev
+          ref: ${{ github.ref_name }}
           fetch-depth: 0
 
       - name: Validate version
@@ -79,6 +90,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
           GH_REPO: ${{ github.repository }}
+          SOURCE_REF: ${{ github.ref_name }}
         run: |
           PREVIOUS_TAG=$(git tag --list \
             --sort=-version:refname \
@@ -94,7 +106,7 @@ jobs:
           echo "Preparing release: $VERSION"
 
           COMMITS=$(gh api \
-            "repos/$GH_REPO/compare/$PREVIOUS_TAG...dev" \
+            "repos/$GH_REPO/compare/$PREVIOUS_TAG...$SOURCE_REF" \
             --paginate \
             --jq '.commits[].sha')
 
