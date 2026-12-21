@@ -419,6 +419,13 @@ def detect_filetype(filename: Path) -> str:
     """
     with read_compressed_or_not(filename) as f:
         first_line = f.readline()
+        if first_line.startswith(";"):
+            # FASTA files may start with ';' comment lines before the first '>' header
+            line = first_line
+            while line.startswith(";"):
+                line = f.readline()
+            if line.startswith(">"):
+                return "fasta"
     if first_line.startswith("LOCUS       "):  # then this is probably a gbff/gbk file
         return "gbff"
     elif re.match(

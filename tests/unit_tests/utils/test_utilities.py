@@ -14,6 +14,7 @@ from ppanggolin.utils import (
     has_non_ascii,
     replace_non_ascii,
     parse_input_paths_file,
+    detect_filetype,
 )
 
 
@@ -278,3 +279,25 @@ def test_parse_input_paths_file_rejects_missing_file(tmp_path: Path):
 
     with pytest.raises(FileNotFoundError, match="does not exist"):
         parse_input_paths_file(path_list)
+
+
+@pytest.mark.parametrize("compress", [False, True])
+def test_detect_filetype_fasta_with_leading_comments(tmp_path: Path, compress: bool):
+    content = ";~schema: https://example.org/fhr.json\n;~genome: Example\n>seq1\nATGC\n"
+    if compress:
+        path = tmp_path / "genome.fasta.gz"
+        with gzip.open(path, "wt") as f:
+            f.write(content)
+    else:
+        path = tmp_path / "genome.fasta"
+        path.write_text(content)
+
+    assert detect_filetype(path) == "fasta"
+
+
+def test_detect_filetype_only_comment_lines(tmp_path: Path):
+    path = tmp_path / "comments_only.txt"
+    path.write_text(";comment\n;another comment\n")
+
+    with pytest.raises(Exception, match="was not gff3"):
+        detect_filetype(path)
