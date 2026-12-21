@@ -344,6 +344,10 @@ def parse_fasta(
             sequence = ""
             continue
 
+        if name is None and line.startswith(";"):
+            # Comment lines (';') before the first header are allowed in FASTA
+            continue
+
         if name is None:
             if source_name:
                 raise ValueError(

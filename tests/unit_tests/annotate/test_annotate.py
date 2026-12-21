@@ -845,3 +845,17 @@ def test_parse_fasta_includes_source_path_in_error(tmp_path: Path):
     with open(fasta_path, "r", encoding="utf-8") as handle:
         with pytest.raises(ValueError, match=str(fasta_path)):
             list(parse_fasta(handle))
+
+
+def test_parse_fasta_leading_comment_lines():
+    fasta_data = ";~schema: https://example.org/fhr.json\n;~genome: Example\n>seq1 desc\nATGC\n>seq2\nGCTA"
+
+    result = list(parse_fasta(fasta_data.split("\n")))
+
+    assert result == [("seq1", "ATGC"), ("seq2", "GCTA")]
+
+
+def test_parse_fasta_only_comment_lines():
+    fasta_data = ";comment\n;another comment\n".split("\n")
+    with pytest.raises(ValueError, match="does not contain any valid FASTA content"):
+        list(parse_fasta(fasta_data))
